@@ -89,219 +89,131 @@ class App:
 
         self.notebook.pack(fill="both", expand=True)
 
-        top = ttk.Frame(contact_tab)
-        top.pack(fill="x", padx=10, pady=10)
+        contact_container = ttk.Frame(contact_tab)
+        contact_container.pack(fill="both", expand=True, padx=10, pady=10)
+        contact_container.columnconfigure(0, weight=0)
+        contact_container.columnconfigure(1, weight=1)
+        contact_container.rowconfigure(0, weight=1)
 
-        ttk.Label(
-            top,
-            text="Video File"
-        ).grid(row=0, column=0)
+        controls_frame = ttk.LabelFrame(contact_container, text="Contact Sheet Settings", padding=10)
+        controls_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 10), pady=0)
+        controls_frame.columnconfigure(1, weight=1)
 
-        self.video_entry = ttk.Entry(
-            top,
-            textvariable=self.video_var,
-            width=80
-        )
+        ttk.Label(controls_frame, text="Video File").grid(row=0, column=0, sticky="w", pady=2)
+        self.video_entry = ttk.Entry(controls_frame, textvariable=self.video_var, width=60)
+        self.video_entry.grid(row=0, column=1, sticky="ew", pady=2)
+        self.video_entry.drop_target_register(DND_FILES)
+        self.video_entry.dnd_bind("<<Drop>>", self.on_drop)
+        ttk.Button(controls_frame, text="Browse", command=self.select_video).grid(row=0, column=2, padx=(8, 0), pady=2)
 
-        self.video_entry.grid(
-            row=0,
-            column=1
-        )
+        ttk.Label(controls_frame, text="Output Folder").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Entry(controls_frame, textvariable=self.output_var, width=60).grid(row=1, column=1, sticky="ew", pady=2)
+        ttk.Button(controls_frame, text="Browse", command=self.select_output).grid(row=1, column=2, padx=(8, 0), pady=2)
 
-        self.video_entry.drop_target_register(
-            DND_FILES
-        )
+        ttk.Label(controls_frame, text="Rows").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Spinbox(controls_frame, from_=1, to=20, textvariable=self.rows_var, width=6).grid(row=2, column=1, sticky="w", pady=2)
+        ttk.Label(controls_frame, text="Cols").grid(row=2, column=2, sticky="w", padx=(8, 0), pady=2)
+        ttk.Spinbox(controls_frame, from_=1, to=20, textvariable=self.cols_var, width=6).grid(row=2, column=2, sticky="e", pady=2)
 
-        self.video_entry.dnd_bind(
-            "<<Drop>>",
-            self.on_drop
-        )
+        ttk.Label(controls_frame, text="Actions").grid(row=3, column=0, sticky="w", pady=(10, 2))
+        actions_frame = ttk.Frame(controls_frame)
+        actions_frame.grid(row=3, column=1, columnspan=2, sticky="w", pady=(10, 2))
+        ttk.Button(actions_frame, text="Generate", command=self.start_generation).grid(row=0, column=0, padx=(0, 4))
+        self.save_button = ttk.Button(actions_frame, text="Save", command=self.save_preview, state="disabled")
+        self.save_button.grid(row=0, column=1, padx=(0, 4))
+        ttk.Button(actions_frame, text="Reset", command=self.reset_form).grid(row=0, column=2)
 
-        ttk.Button(
-            top,
-            text="Browse",
-            command=self.select_video
-        ).grid(row=0, column=2)
+        ttk.Separator(controls_frame, orient="horizontal").grid(row=4, column=0, columnspan=3, sticky="ew", pady=10)
 
-        ttk.Label(
-            top,
-            text="Output"
-        ).grid(row=1, column=0)
+        self.progress = ttk.Progressbar(controls_frame, length=260)
+        self.progress.grid(row=5, column=0, columnspan=3, sticky="ew", pady=2)
 
-        ttk.Entry(
-            top,
-            textvariable=self.output_var,
-            width=80
-        ).grid(row=1, column=1)
+        self.status = ttk.Label(controls_frame, text="Ready")
+        self.status.grid(row=6, column=0, columnspan=3, sticky="w", pady=(6, 2))
 
-        ttk.Button(
-            top,
-            text="Browse",
-            command=self.select_output
-        ).grid(row=1, column=2)
+        self.stats_label = ttk.Label(controls_frame, text="Contact preview stats: none")
+        self.stats_label.grid(row=7, column=0, columnspan=3, sticky="w", pady=2)
 
-        ttk.Label(
-            top,
-            text="Rows"
-        ).grid(row=2, column=0)
-
-        ttk.Spinbox(
-            top,
-            from_=1,
-            to=20,
-            textvariable=self.rows_var,
-            width=5
-        ).grid(row=2, column=1, sticky="w")
-
-        ttk.Label(
-            top,
-            text="Cols"
-        ).grid(row=2, column=1)
-
-        ttk.Spinbox(
-            top,
-            from_=1,
-            to=20,
-            textvariable=self.cols_var,
-            width=5
-        ).grid(row=2, column=1, sticky="e")
-
-        ttk.Button(
-            top,
-            text="Generate",
-            command=self.start_generation
-        ).grid(row=3, column=0, sticky="w")
-
-        self.save_button = ttk.Button(
-            top,
-            text="Save",
-            command=self.save_preview,
-            state="disabled"
-        )
-        self.save_button.grid(row=3, column=1)
-
-        ttk.Button(
-            top,
-            text="Reset",
-            command=self.reset_form
-        ).grid(row=3, column=2, sticky="e")
-
-        self.progress = ttk.Progressbar(
-            top,
-            length=500
-        )
-
-        self.progress.grid(
-            row=4,
-            column=1
-        )
-
-        self.status = ttk.Label(
-            top,
-            text="Ready"
-        )
-
-        self.status.grid(
-            row=5,
-            column=1
-        )
-
-        self.stats_label = ttk.Label(
-            top,
-            text="Contact preview stats: none"
-        )
-
-        self.stats_label.grid(
-            row=6,
-            column=1
-        )
-
-        self.sheet_preview_frame = ttk.Frame(
-            contact_tab,
-            width=380,
-            height=580,
-            relief="sunken"
-        )
-        self.sheet_preview_frame.pack_propagate(False)
-        self.sheet_preview_frame.pack(pady=10)
-
+        self.sheet_preview_frame = ttk.LabelFrame(contact_container, text="Contact Sheet Preview", width=380, height=580)
+        self.sheet_preview_frame.grid(row=0, column=1, sticky="nsew")
+        self.sheet_preview_frame.grid_propagate(False)
         self.sheet_preview = ttk.Label(self.sheet_preview_frame)
         self.sheet_preview.pack(expand=True)
 
-        # --- Cover Creator tab UI ---
-        ctop = ttk.Frame(cover_tab)
-        ctop.pack(fill="x", padx=10, pady=10)
+        cover_container = ttk.Frame(cover_tab)
+        cover_container.pack(fill="both", expand=True, padx=10, pady=10)
+        cover_container.columnconfigure(0, weight=0)
+        cover_container.columnconfigure(1, weight=1)
+        cover_container.rowconfigure(0, weight=1)
 
-        ttk.Label(ctop, text="Video File").grid(row=0, column=0)
-        ttk.Entry(ctop, textvariable=self.video_var, width=80).grid(row=0, column=1)
-        ttk.Button(ctop, text="Browse", command=self.select_video).grid(row=0, column=2)
+        cover_controls = ttk.LabelFrame(cover_container, text="Cover Creator Settings", padding=10)
+        cover_controls.grid(row=0, column=0, sticky="nsew", padx=(0, 10), pady=0)
+        cover_controls.columnconfigure(1, weight=1)
 
-        ttk.Label(ctop, text="Output").grid(row=1, column=0)
-        ttk.Entry(ctop, textvariable=self.output_var, width=80).grid(row=1, column=1)
-        ttk.Button(ctop, text="Browse", command=self.select_output).grid(row=1, column=2)
+        ttk.Label(cover_controls, text="Video File").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Entry(cover_controls, textvariable=self.video_var, width=60).grid(row=0, column=1, sticky="ew", pady=2)
+        ttk.Button(cover_controls, text="Browse", command=self.select_video).grid(row=0, column=2, padx=(8, 0), pady=2)
 
-        ttk.Button(ctop, text="Generate Snapshots", command=self.start_generation).grid(row=2, column=0, sticky="w")
+        ttk.Label(cover_controls, text="Output Folder").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Entry(cover_controls, textvariable=self.output_var, width=60).grid(row=1, column=1, sticky="ew", pady=2)
+        ttk.Button(cover_controls, text="Browse", command=self.select_output).grid(row=1, column=2, padx=(8, 0), pady=2)
 
-        ttk.Label(ctop, text="Snapshot").grid(row=2, column=1)
-        self.snapshot_cb = ttk.Combobox(ctop, textvariable=self.snapshot_var, values=[], state="readonly", width=25)
-        self.snapshot_cb.grid(row=2, column=2)
+        ttk.Button(cover_controls, text="Generate Snapshots", command=self.start_generation).grid(row=2, column=0, sticky="w", pady=(8, 2))
+        ttk.Label(cover_controls, text="Snapshot").grid(row=2, column=1, sticky="w", pady=(8, 2))
+        self.snapshot_cb = ttk.Combobox(cover_controls, textvariable=self.snapshot_var, values=[], state="readonly", width=25)
+        self.snapshot_cb.grid(row=2, column=2, pady=(8, 2))
         self.snapshot_cb.bind("<<ComboboxSelected>>", lambda event: self.on_snapshot_selected())
 
-        ttk.Label(ctop, text="Cover Layout").grid(row=3, column=0)
-        self.layout_cb = ttk.Combobox(ctop, values=["Center Title", "Top Banner", "Bottom Banner"], state="readonly")
+        ttk.Separator(cover_controls, orient="horizontal").grid(row=3, column=0, columnspan=3, sticky="ew", pady=10)
+
+        ttk.Label(cover_controls, text="Cover Layout").grid(row=4, column=0, sticky="w", pady=2)
+        self.layout_cb = ttk.Combobox(cover_controls, values=["Center Title", "Top Banner", "Bottom Banner"], state="readonly")
         self.layout_cb.current(0)
-        self.layout_cb.grid(row=3, column=1, sticky="w")
+        self.layout_cb.grid(row=4, column=1, columnspan=2, sticky="ew", pady=2)
 
-        ttk.Label(ctop, text="Title").grid(row=4, column=0)
+        ttk.Label(cover_controls, text="Title").grid(row=5, column=0, sticky="w", pady=2)
         self.title_var = tk.StringVar()
-        ttk.Entry(ctop, textvariable=self.title_var, width=60).grid(row=4, column=1)
+        ttk.Entry(cover_controls, textvariable=self.title_var, width=60).grid(row=5, column=1, columnspan=2, sticky="ew", pady=2)
 
-        ttk.Label(ctop, text="Subtitle").grid(row=5, column=0)
+        ttk.Label(cover_controls, text="Subtitle").grid(row=6, column=0, sticky="w", pady=2)
         self.subtitle_var = tk.StringVar()
-        ttk.Entry(ctop, textvariable=self.subtitle_var, width=60).grid(row=5, column=1)
+        ttk.Entry(cover_controls, textvariable=self.subtitle_var, width=60).grid(row=6, column=1, columnspan=2, sticky="ew", pady=2)
 
-        ttk.Label(ctop, text="Title Size").grid(row=6, column=0)
+        ttk.Label(cover_controls, text="Title Size").grid(row=7, column=0, sticky="w", pady=2)
         self.title_size = tk.IntVar(value=48)
         self.title_size.trace_add("write", lambda *args: self._cover_style_changed())
-        ttk.Spinbox(ctop, from_=8, to=200, textvariable=self.title_size, width=6).grid(row=6, column=1, sticky="w")
+        ttk.Spinbox(cover_controls, from_=8, to=200, textvariable=self.title_size, width=6).grid(row=7, column=1, sticky="w", pady=2)
 
-        ttk.Label(ctop, text="Subtitle Size").grid(row=7, column=0)
+        ttk.Label(cover_controls, text="Subtitle Size").grid(row=8, column=0, sticky="w", pady=2)
         self.subtitle_size = tk.IntVar(value=24)
         self.subtitle_size.trace_add("write", lambda *args: self._cover_style_changed())
-        ttk.Spinbox(ctop, from_=8, to=200, textvariable=self.subtitle_size, width=6).grid(row=7, column=1, sticky="w")
+        ttk.Spinbox(cover_controls, from_=8, to=200, textvariable=self.subtitle_size, width=6).grid(row=8, column=1, sticky="w", pady=2)
 
-        ttk.Label(ctop, text="Font Color").grid(row=8, column=0)
-        ttk.Entry(ctop, textvariable=self.font_color_var, width=20).grid(row=8, column=1, sticky="w")
-        ttk.Button(ctop, text="Choose Color", command=self.choose_font_color).grid(row=8, column=2)
-        self.color_swatch = tk.Label(ctop, width=3, background=self.font_color_var.get(), relief="groove", borderwidth=1)
-        self.color_swatch.grid(row=8, column=3, padx=(8, 0))
+        ttk.Label(cover_controls, text="Font Color").grid(row=9, column=0, sticky="w", pady=2)
+        ttk.Entry(cover_controls, textvariable=self.font_color_var, width=20).grid(row=9, column=1, sticky="w", pady=2)
+        ttk.Button(cover_controls, text="Choose Color", command=self.choose_font_color).grid(row=9, column=2, padx=(8, 0), pady=2)
+        self.color_swatch = tk.Label(cover_controls, width=3, background=self.font_color_var.get(), relief="groove", borderwidth=1)
+        self.color_swatch.grid(row=9, column=3, padx=(8, 0), pady=2)
 
-        self.font_sample = ttk.Label(ctop, text="Font sample", foreground=self.font_color_var.get(), font=self.cover_sample_font)
-        self.font_sample.grid(row=9, column=1, sticky="w", pady=(4, 10))
+        self.font_sample = ttk.Label(cover_controls, text="Font sample", foreground=self.font_color_var.get(), font=self.cover_sample_font)
+        self.font_sample.grid(row=10, column=0, columnspan=4, sticky="w", pady=(8, 10))
 
-        ttk.Button(ctop, text="Preview Cover", command=self.compose_cover_preview).grid(row=10, column=0)
-        self.reset_cover_button = ttk.Button(ctop, text="Reset", command=self.reset_cover_tab)
-        self.reset_cover_button.grid(row=10, column=1)
-        self.save_cover_button = ttk.Button(ctop, text="Save Cover Image", command=self.save_cover, state="disabled")
-        self.save_cover_button.grid(row=10, column=2)
+        actions_frame = ttk.Frame(cover_controls)
+        actions_frame.grid(row=11, column=0, columnspan=4, sticky="w", pady=(0, 2))
+        ttk.Button(actions_frame, text="Preview Cover", command=self.compose_cover_preview).grid(row=0, column=0, padx=(0, 4))
+        self.reset_cover_button = ttk.Button(actions_frame, text="Reset", command=self.reset_cover_tab)
+        self.reset_cover_button.grid(row=0, column=1, padx=(0, 4))
+        self.save_cover_button = ttk.Button(actions_frame, text="Save Cover Image", command=self.save_cover, state="disabled")
+        self.save_cover_button.grid(row=0, column=2)
 
-        self.cover_preview_frame = ttk.Frame(
-            cover_tab,
-            width=380,
-            height=580,
-            relief="sunken"
-        )
-        self.cover_preview_frame.pack_propagate(False)
-        self.cover_preview_frame.pack(pady=10)
-
+        self.cover_preview_frame = ttk.LabelFrame(cover_container, text="Cover Preview", width=380, height=580)
+        self.cover_preview_frame.grid(row=0, column=1, sticky="nsew")
+        self.cover_preview_frame.grid_propagate(False)
         self.cover_preview = ttk.Label(self.cover_preview_frame)
         self.cover_preview.pack(expand=True)
 
-        self.cover_stats_label = ttk.Label(
-            cover_tab,
-            text="Cover preview stats: none"
-        )
-        self.cover_stats_label.pack()
+        self.cover_stats_label = ttk.Label(self.cover_preview_frame, text="Cover preview stats: none")
+        self.cover_stats_label.pack(pady=(6, 0))
 
     def on_drop(self, event):
 
