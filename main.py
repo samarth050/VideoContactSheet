@@ -61,6 +61,10 @@ class App:
         self.preview_file = None
 
         self.build_ui()
+        self.root.protocol(
+            "WM_DELETE_WINDOW",
+            self.on_close
+        )
 
     def build_ui(self):
 
@@ -418,6 +422,16 @@ class App:
         self.save_button.configure(
             state="disabled"
         )
+
+    def on_close(self):
+
+        save_settings({
+            "rows": self.rows_var.get(),
+            "cols": self.cols_var.get(),
+            "format": self.format_var.get(),
+            "output_folder": self.output_var.get().strip()
+        })
+        self.root.destroy()
 
 
 root = TkinterDnD.Tk()

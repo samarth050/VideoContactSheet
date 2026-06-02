@@ -1,10 +1,15 @@
 import subprocess
+import sys
 import json
 import tempfile
 import cv2
 
 FFMPEG = r"D:\Tools\ffmpeg\bin\ffmpeg.exe"
 FFPROBE = r"D:\Tools\ffmpeg\bin\ffprobe.exe"
+
+WIN_SUBPROCESS_KWARGS = {
+    "creationflags": subprocess.CREATE_NO_WINDOW
+} if sys.platform.startswith("win") else {}
 
 
 def get_video_info(video_file):
@@ -23,7 +28,8 @@ def get_video_info(video_file):
     result = subprocess.run(
         cmd,
         capture_output=True,
-        text=True
+        text=True,
+        **WIN_SUBPROCESS_KWARGS
     )
 
     data = json.loads(result.stdout)
@@ -68,7 +74,8 @@ def extract_frame(video_file, seconds):
     subprocess.run(
         cmd,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
+        stderr=subprocess.DEVNULL,
+        **WIN_SUBPROCESS_KWARGS
     )
 
     frame = cv2.imread(temp_path)
