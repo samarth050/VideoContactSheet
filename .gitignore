@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual Environment
+venv/
+.env/
+
+# VS Code
+.vscode/
+
+# Build
+build/
+dist/
+*.spec
+
+# Generated Images
+*.jpg
+*.jpeg
+*.png
+*_csheet.*
+*_contact_sheet.*
+
+# Temporary files
+temp/
