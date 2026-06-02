@@ -1,297 +1,427 @@
 import os
-import cv2
+import shutil
+import tempfile
+import threading
 import tkinter as tk
 
-from tkinter import filedialog
 from tkinter import ttk
+from tkinter import filedialog
 from tkinter import messagebox
 
 from PIL import Image
 from PIL import ImageTk
-from PIL import ImageDraw
-from PIL import ImageFont
+
+from tkinterdnd2 import (
+    TkinterDnD,
+    DND_FILES
+)
+
+from worker import generate_sheet
+
+from settings import (
+    load_settings,
+    save_settings
+)
 
 
-class VideoContactSheetApp:
+class App:
 
     def __init__(self, root):
 
         self.root = root
-        self.root.title("Video Contact Sheet Generator")
-        self.root.geometry("700x250")
 
-        self.video_path = tk.StringVar()
+        self.root.title(
+            "Video Contact Sheet Generator"
+        )
 
-        self.create_widgets()
+        self.root.geometry(
+            "1200x800"
+        )
 
-    def create_widgets(self):
+        settings = load_settings()
 
-        frame = ttk.Frame(self.root, padding=10)
-        frame.pack(fill="both", expand=True)
+        self.video_var = tk.StringVar()
+
+        self.output_var = tk.StringVar(
+            value=settings["output_folder"]
+        )
+
+        self.rows_var = tk.IntVar(
+            value=settings["rows"]
+        )
+
+        self.cols_var = tk.IntVar(
+            value=settings["cols"]
+        )
+
+        self.format_var = tk.StringVar(
+            value=settings["format"]
+        )
+
+        self.preview_file = None
+
+        self.build_ui()
+
+    def build_ui(self):
+
+        top = ttk.Frame(self.root)
+        top.pack(fill="x", padx=10, pady=10)
 
         ttk.Label(
-            frame,
-            text="Video File:"
-        ).grid(row=0, column=0, sticky="w")
+            top,
+            text="Video File"
+        ).grid(row=0, column=0)
 
-        ttk.Entry(
-            frame,
-            textvariable=self.video_path,
-            width=60
-        ).grid(row=0, column=1, padx=5)
-
-        ttk.Button(
-            frame,
-            text="Browse",
-            command=self.browse_video
-        ).grid(row=0, column=2)
-
-        ttk.Button(
-            frame,
-            text="Generate Contact Sheet",
-            command=self.generate_contact_sheet
-        ).grid(
-            row=1,
-            column=1,
-            pady=20
+        self.video_entry = ttk.Entry(
+            top,
+            textvariable=self.video_var,
+            width=80
         )
 
-        self.status_label = ttk.Label(
-            frame,
-            text="Ready"
-        )
-
-        self.status_label.grid(
-            row=2,
+        self.video_entry.grid(
+            row=0,
             column=1
         )
 
-    def browse_video(self):
-
-        filename = filedialog.askopenfilename(
-            filetypes=[
-                ("Video Files",
-                 "*.mp4 *.mkv *.avi *.mov *.wmv")
-            ]
+        self.video_entry.drop_target_register(
+            DND_FILES
         )
 
-        if filename:
-            self.video_path.set(filename)
+        self.video_entry.dnd_bind(
+            "<<Drop>>",
+            self.on_drop
+        )
+
+        ttk.Button(
+            top,
+            text="Browse",
+            command=self.select_video
+        ).grid(row=0, column=2)
+
+        ttk.Label(
+            top,
+            text="Output"
+        ).grid(row=1, column=0)
+
+        ttk.Entry(
+            top,
+            textvariable=self.output_var,
+            width=80
+        ).grid(row=1, column=1)
+
+        ttk.Button(
+            top,
+            text="Browse",
+            command=self.select_output
+        ).grid(row=1, column=2)
+
+        ttk.Label(
+            top,
+            text="Rows"
+        ).grid(row=2, column=0)
+
+        ttk.Spinbox(
+            top,
+            from_=1,
+            to=20,
+            textvariable=self.rows_var,
+            width=5
+        ).grid(row=2, column=1, sticky="w")
+
+        ttk.Label(
+            top,
+            text="Cols"
+        ).grid(row=2, column=1)
+
+        ttk.Spinbox(
+            top,
+            from_=1,
+            to=20,
+            textvariable=self.cols_var,
+            width=5
+        ).grid(row=2, column=1, sticky="e")
+
+        ttk.Button(
+            top,
+            text="Generate",
+            command=self.start_generation
+        ).grid(row=3, column=0, sticky="w")
+
+        self.save_button = ttk.Button(
+            top,
+            text="Save",
+            command=self.save_preview,
+            state="disabled"
+        )
+        self.save_button.grid(row=3, column=1)
+
+        ttk.Button(
+            top,
+            text="Reset",
+            command=self.reset_form
+        ).grid(row=3, column=2, sticky="e")
+
+        self.progress = ttk.Progressbar(
+            top,
+            length=500
+        )
+
+        self.progress.grid(
+            row=4,
+            column=1
+        )
+
+        self.status = ttk.Label(
+            top,
+            text="Ready"
+        )
+
+        self.status.grid(
+            row=5,
+            column=1
+        )
+
+        self.stats_label = ttk.Label(
+            top,
+            text="Preview stats: none"
+        )
+
+        self.stats_label.grid(
+            row=6,
+            column=1
+        )
+
+        self.preview = ttk.Label(
+            self.root
+        )
+
+        self.preview.pack(
+            expand=True
+        )
+
+    def on_drop(self, event):
+
+        self.video_var.set(
+            event.data.strip("{}")
+        )
+
+    def select_video(self):
+
+        path = filedialog.askopenfilename()
+
+        if path:
+            self.video_var.set(path)
+
+    def select_output(self):
+
+        folder = filedialog.askdirectory()
+
+        if folder:
+            self.output_var.set(folder)
+
+    def start_generation(self):
+
+        video = self.video_var.get().strip()
+
+        if not video:
+            messagebox.showerror(
+                "Missing video file",
+                "Please select a video file before generating."
+            )
+            return
+
+        if not os.path.exists(video):
+            messagebox.showerror(
+                "Video file not found",
+                "The selected video file does not exist."
+            )
+            return
+
+        if not os.path.isfile(video):
+            messagebox.showerror(
+                "Invalid video file",
+                "The selected video path must be a file."
+            )
+            return
+
+        threading.Thread(
+            target=self.generate,
+            daemon=True
+        ).start()
+
+    def generate(self):
+
+        video = self.video_var.get().strip()
+
+        if not os.path.exists(video) or not os.path.isfile(video):
+            return
+
+        name = os.path.splitext(
+            os.path.basename(video)
+        )[0]
+
+        self.preview_file = os.path.join(
+            tempfile.gettempdir(),
+            f"{name}_preview.jpg"
+        )
+
+        generate_sheet(
+            video,
+            self.preview_file,
+            self.rows_var.get(),
+            self.cols_var.get(),
+            self.update_progress,
+            self.update_status
+        )
+
+        self.show_preview(self.preview_file)
+        self.update_preview_stats(self.preview_file)
+        self.root.after(
+            0,
+            lambda:
+            self.save_button.configure(
+                state="normal"
+            )
+        )
+
+    def update_progress(self, value):
+
+        self.root.after(
+            0,
+            lambda:
+            self.progress.configure(
+                value=value
+            )
+        )
 
     def update_status(self, text):
 
-        self.status_label.config(text=text)
-        self.root.update()
-
-    def generate_contact_sheet(self):
-
-        video_file = self.video_path.get()
-
-        if not os.path.exists(video_file):
-
-            messagebox.showerror(
-                "Error",
-                "Please select a valid video file."
+        self.root.after(
+            0,
+            lambda:
+            self.status.configure(
+                text=text
             )
+        )
 
-            return
+    def show_preview(self, image_file):
+
+        img = Image.open(image_file)
+
+        img.thumbnail((900, 600))
+
+        photo = ImageTk.PhotoImage(img)
+
+        self.root.after(
+            0,
+            lambda:
+            self.preview.configure(
+                image=photo
+            )
+        )
+
+        self.preview.image = photo
+
+    def update_preview_stats(self, image_file):
 
         try:
+            with Image.open(image_file) as img:
+                width, height = img.size
 
-            self.update_status(
-                "Opening video..."
+            file_size = os.path.getsize(image_file)
+            kb_size = file_size / 1024
+
+            stats = (
+                f"Preview image: {width}x{height}, "
+                f"{kb_size:.1f} KB"
             )
+        except Exception:
+            stats = "Preview stats unavailable"
 
-            cap = cv2.VideoCapture(video_file)
-
-            total_frames = int(
-                cap.get(
-                    cv2.CAP_PROP_FRAME_COUNT
-                )
+        self.root.after(
+            0,
+            lambda:
+            self.stats_label.configure(
+                text=stats
             )
+        )
 
-            fps = cap.get(
-                cv2.CAP_PROP_FPS
-            )
+    def save_preview(self):
 
-            duration = total_frames / fps
-
-            rows = 5
-            cols = 3
-
-            total_snapshots = rows * cols
-
-            positions = []
-
-            for i in range(total_snapshots):
-
-                pos = int(
-                    total_frames *
-                    (i + 1) /
-                    (total_snapshots + 1)
-                )
-
-                positions.append(pos)
-
-            thumb_width = 320
-            thumb_height = 180
-
-            sheet_width = cols * thumb_width
-            sheet_height = rows * thumb_height
-
-            sheet = Image.new(
-                "RGB",
-                (sheet_width, sheet_height),
-                "black"
-            )
-
-            for index, frame_number in enumerate(positions):
-
-                self.update_status(
-                    f"Extracting frame "
-                    f"{index + 1}/{total_snapshots}"
-                )
-
-                cap.set(
-                    cv2.CAP_PROP_POS_FRAMES,
-                    frame_number
-                )
-
-                success, frame = cap.read()
-
-                if not success:
-                    continue
-
-                frame = cv2.cvtColor(
-                    frame,
-                    cv2.COLOR_BGR2RGB
-                )
-
-                img = Image.fromarray(frame)
-
-                img.thumbnail(
-                    (
-                        thumb_width,
-                        thumb_height
-                    )
-                )
-
-                x = (
-                    index % cols
-                ) * thumb_width
-
-                y = (
-                    index // cols
-                ) * thumb_height
-
-                paste_x = x + (
-                    thumb_width -
-                    img.width
-                ) // 2
-
-                paste_y = y + (
-                    thumb_height -
-                    img.height
-                ) // 2
-
-                sheet.paste(
-                    img,
-                    (
-                        paste_x,
-                        paste_y
-                    )
-                )
-
-                draw = ImageDraw.Draw(sheet)
-
-                timestamp_seconds = (
-                    frame_number / fps
-                )
-
-                hrs = int(
-                    timestamp_seconds // 3600
-                )
-
-                mins = int(
-                    (
-                        timestamp_seconds %
-                        3600
-                    ) // 60
-                )
-
-                secs = int(
-                    timestamp_seconds % 60
-                )
-
-                timestamp = (
-                    f"{hrs:02}:{mins:02}:{secs:02}"
-                )
-
-                draw.rectangle(
-                    [
-                        x,
-                        y + thumb_height - 22,
-                        x + 100,
-                        y + thumb_height
-                    ],
-                    fill="black"
-                )
-
-                draw.text(
-                    (
-                        x + 5,
-                        y + thumb_height - 20
-                    ),
-                    timestamp,
-                    fill="white"
-                )
-
-            cap.release()
-
-            video_name = os.path.splitext(
-                os.path.basename(video_file)
-            )[0]
-
-            output_file = os.path.join(
-                os.path.dirname(video_file),
-                video_name + "_csheet.jpg"
-            )
-
-            self.update_status(
-                "Saving image..."
-            )
-
-            sheet.save(
-                output_file,
-                quality=95
-            )
-
-            self.update_status(
-                "Completed"
-            )
-
-            messagebox.showinfo(
-                "Success",
-                f"Contact sheet saved:\n\n"
-                f"{output_file}"
-            )
-
-        except Exception as ex:
-
+        if not self.preview_file or not os.path.exists(self.preview_file):
             messagebox.showerror(
-                "Error",
-                str(ex)
+                "No preview",
+                "Generate a preview before saving."
             )
+            return
+
+        output = self.output_var.get().strip()
+
+        if not output:
+            messagebox.showerror(
+                "Missing output folder",
+                "Please select an output folder before saving."
+            )
+            return
+
+        if not os.path.isdir(output):
+            messagebox.showerror(
+                "Invalid output folder",
+                "The selected output folder does not exist."
+            )
+            return
+
+        name = os.path.splitext(
+            os.path.basename(
+                self.video_var.get().strip()
+            )
+        )[0]
+
+        output_file = os.path.join(
+            output,
+            f"{name}_csheet.jpg"
+        )
+
+        try:
+            shutil.copy2(self.preview_file, output_file)
+        except Exception as exc:
+            messagebox.showerror(
+                "Save failed",
+                f"Could not save the image: {exc}"
+            )
+            return
+
+        messagebox.showinfo(
+            "Saved",
+            f"Saved preview to:\n{output_file}"
+        )
+        self.update_status("Saved preview")
+
+    def reset_form(self):
+
+        self.video_var.set("")
+        self.output_var.set("")
+        self.stats_label.configure(
+            text="Preview stats: none"
+        )
+        self.status.configure(
+            text="Ready"
+        )
+        self.progress.configure(
+            value=0
+        )
+        self.preview.configure(
+            image=""
+        )
+        self.preview.image = None
+        self.preview_file = None
+        self.save_button.configure(
+            state="disabled"
+        )
 
 
-def main():
+root = TkinterDnD.Tk()
 
-    root = tk.Tk()
+App(root)
 
-    app = VideoContactSheetApp(root)
-
-    root.mainloop()
-
-
-if __name__ == "__main__":
-    main()
+root.mainloop()
