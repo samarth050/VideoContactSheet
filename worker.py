@@ -1,4 +1,5 @@
 import os
+import tempfile
 import cv2
 
 from PIL import Image
@@ -16,7 +17,8 @@ def generate_sheet(
         rows,
         cols,
         progress_callback,
-        status_callback):
+        status_callback,
+        frame_callback=None):
 
     info = get_video_info(video_file)
 
@@ -92,6 +94,13 @@ def generate_sheet(
                 thumb_h
             )
         )
+
+        if frame_callback:
+            frame_file = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+            frame_path = frame_file.name
+            frame_file.close()
+            img.save(frame_path, quality=95)
+            frame_callback(frame_path)
 
         x = (
             i % cols
